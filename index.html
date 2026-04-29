@@ -1,70 +1,191 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="fr">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta
-      name="description"
-      content="Dino Biomes Saga is a multilingual canvas runner game with colorful dinosaur biomes."
-    />
-    <meta name="theme-color" content="#12130f" />
-    <title>Dino Biomes Saga</title>
-    <link rel="stylesheet" href="/src/styles.css" />
-  </head>
-  <body>
-    <main class="game-shell" aria-label="Dino Biomes Saga">
-      <canvas id="game" aria-label="Dino Biomes Saga game canvas"></canvas>
+<head>
+    <meta charset="UTF-8">
+    <title>Dino Biomes Saga - Ultra HD Multilingue</title>
+    <style>
+        body { margin: 0; background: #050505; display: flex; align-items: center; justify-content: center; height: 100vh; font-family: 'Segoe UI', sans-serif; overflow: hidden; }
+        canvas { border-radius: 15px; box-shadow: 0 0 50px rgba(0,0,0,0.8); display: none; }
 
-      <section class="menu-panel" id="menu" aria-labelledby="menuTitle">
-        <p class="eyebrow" id="menuStatus">Ready</p>
-        <h1 id="menuTitle">DINO BIOMES</h1>
+        .overlay {
+            position: absolute; background: linear-gradient(135deg, #f0ead2, #dde5b6); padding: 30px;
+            border-radius: 25px; text-align: center; color: #3f4238; border: 4px solid white; min-width: 450px; z-index: 1000;
+        }
+        .btn-start { padding: 15px 50px; font-size: 20px; font-weight: bold; cursor: pointer; background: #6b705c; color: white; border: none; border-radius: 50px; transition: 0.3s; margin-top: 15px; }
+        .dino-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 15px 0; }
+        .dino-card { padding: 8px; border: 1px solid #a5a5a5; border-radius: 8px; cursor: pointer; background: white; font-size: 11px; }
+        .dino-card.active { background: #6b705c; color: white; border-color: #6b705c; }
 
-        <div class="field-row">
-          <label for="langSelect" id="langLabel">Langue</label>
-          <select id="langSelect">
-            <option value="fr">Français</option>
-            <option value="en">English</option>
-            <option value="es">Español</option>
-            <option value="de">Deutsch</option>
-            <option value="it">Italiano</option>
-            <option value="ja">日本語</option>
-          </select>
+        /* Style du sélecteur de langue */
+        .lang-box { margin-bottom: 15px; padding: 10px; background: rgba(255,255,255,0.4); border-radius: 15px; }
+        select { padding: 8px; border-radius: 10px; border: 1px solid #6b705c; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div id="menu" class="overlay">
+        <h1 id="t-title">DINO BIOMES</h1>
+
+        <div class="lang-box">
+            <span id="t-lang-label">Langue :</span>
+            <select id="langSelect" onchange="updateLang(this.value)">
+                <option value="fr">Français 🇫🇷</option>
+                <option value="en">English 🇺🇸</option>
+                <option value="es">Español 🇪🇸</option>
+                <option value="de">Deutsch 🇩🇪</option>
+                <option value="it">Italiano 🇮🇹</option>
+                <option value="jp">日本語 🇯🇵</option>
+            </select>
         </div>
 
-        <div class="field-group">
-          <p id="speciesLabel">Espèce</p>
-          <div class="dino-grid" id="speciesGrid" role="listbox" aria-labelledby="speciesLabel">
-            <button class="dino-card is-active" type="button" data-dino="trex">T-Rex</button>
-            <button class="dino-card" type="button" data-dino="diplo">Diplodocus</button>
-            <button class="dino-card" type="button" data-dino="tri">Tricératops</button>
-            <button class="dino-card" type="button" data-dino="stego">Stégosaure</button>
-            <button class="dino-card" type="button" data-dino="raptor">Raptor</button>
-            <button class="dino-card" type="button" data-dino="bird">Ptérosaure</button>
-          </div>
+        <div style="background: rgba(255,255,255,0.4); padding: 15px; border-radius: 15px;">
+            <p id="t-species">Espèce :</p>
+            <div class="dino-grid">
+                <div class="dino-card active" onclick="setD('trex',this)">T-Rex</div>
+                <div class="dino-card" onclick="setD('diplo',this)">Diplodocus</div>
+                <div class="dino-card" onclick="setD('tri',this)">Tricératops</div>
+                <div class="dino-card" onclick="setD('stego',this)">Stégosaure</div>
+                <div class="dino-card" onclick="setD('raptor',this)">Raptor</div>
+                <div class="dino-card" onclick="setD('bird',this)">Ptérosaur</div>
+            </div>
+            <input type="color" id="cp" value="#3f4238">
         </div>
+        <button class="btn-start" id="t-play" onclick="startGame()">JOUER</button>
+    </div>
 
-        <div class="field-row">
-          <label for="colorPicker" id="colorLabel">Couleur</label>
-          <input type="color" id="colorPicker" value="#3f4238" />
-        </div>
+    <canvas id="game"></canvas>
 
-        <button class="btn-start" id="playButton" type="button">JOUER</button>
-      </section>
+<script>
+    const canvas = document.getElementById("game"), ctx = canvas.getContext("2d");
+    canvas.width = 1100; canvas.height = 450;
 
-      <aside class="hud" aria-live="polite">
-        <span id="biomeText">BIOME: PRAIRIE</span>
-        <span id="scoreText">SCORE: 0</span>
-        <span id="bestText">BEST: 0</span>
-      </aside>
+    let score = 0, speed = 7, isGO = false, frame = 0, dType = 'trex', currentLang = 'fr';
+    const dino = { x: 500, y: 320, w: 60, h: 60, vY: 0, jump: 15, ground: false };
+    let obstacles = [], clouds = [], stars = [], keys = {};
 
-      <nav class="touch-controls" aria-label="Touch controls">
-        <button type="button" data-action="slow" aria-label="Slow">◀</button>
-        <button type="button" data-action="jump" aria-label="Jump">▲</button>
-        <button type="button" data-action="duck" aria-label="Duck">▼</button>
-        <button type="button" data-action="fast" aria-label="Fast">▶</button>
-      </nav>
-    </main>
+    const translations = {
+        fr: { title: "DINO BIOMES", lang: "Langue :", species: "Espèce :", play: "JOUER", biome: "BIOME" },
+        en: { title: "DINO BIOMES", lang: "Language:", species: "Species:", play: "PLAY", biome: "BIOME" },
+        es: { title: "BIOMAS DINO", lang: "Idioma:", species: "Especie:", play: "JUGAR", biome: "BIOMA" },
+        de: { title: "DINO BIOME", lang: "Sprache:", species: "Spezies:", play: "SPIELEN", biome: "BIOM" },
+        it: { title: "DINO BIOMI", lang: "Lingua:", species: "Specie:", play: "GIOCA", biome: "BIOMA" },
+        jp: { title: "恐竜バイオーム", lang: "言語:", species: "種:", play: "再生", biome: "バイオーム" }
+    };
 
-    <script type="module" src="/src/game.js"></script>
-  </body>
+    const biomes = [
+        { name: 'Prairie', sky: '#87CEEB', floor: '#57cc99', obs: '#2d6a4f', weather: 'none' },
+        { name: 'Savane', sky: '#ff9f1c', floor: '#dda15e', obs: '#bc6c25', weather: 'none' },
+        { name: 'Jungle', sky: '#1b4332', floor: '#081c15', obs: '#40916c', weather: 'rain' },
+        { name: 'Arctique', sky: '#caf0f8', floor: '#f1f8ff', obs: '#0077b6', weather: 'snow' }
+    ];
+
+    for(let i=0; i<60; i++) stars.push({x: Math.random()*1100, y: Math.random()*250, r: Math.random()*1.5});
+    for(let i=0; i<5; i++) clouds.push({x: Math.random()*1100, y: 30+Math.random()*80, s: 0.2+Math.random()*0.4, w: 60+Math.random()*40});
+
+    window.onkeydown = (e) => {
+        if(["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) e.preventDefault();
+        keys[e.code] = true; if(e.code === "Space" && isGO) startGame();
+    };
+    window.onkeyup = (e) => keys[e.code] = false;
+
+    function updateLang(v) {
+        currentLang = v;
+        const t = translations[v];
+        document.getElementById("t-title").innerText = t.title;
+        document.getElementById("t-lang-label").innerText = t.lang;
+        document.getElementById("t-species").innerText = t.species;
+        document.getElementById("t-play").innerText = t.play;
+    }
+
+    function drawDino() {
+        ctx.save(); ctx.translate(dino.x, dino.y);
+        ctx.fillStyle = document.getElementById("cp").value;
+        let leg = Math.sin(frame * 0.25) * 12;
+        if(dType === 'trex') {
+            ctx.beginPath(); ctx.roundRect(0, 15, 45, 35, 12); ctx.fill();
+            ctx.beginPath(); ctx.roundRect(30, 0, 32, 25, 8); ctx.fill();
+            ctx.fillRect(10, 45, 10, 15+leg); ctx.fillRect(25, 45, 10, 15-leg);
+        } else if(dType === 'diplo') {
+            ctx.beginPath(); ctx.roundRect(0, 20, 70, 30, 15); ctx.fill();
+            ctx.fillRect(55, -15, 12, 45); ctx.roundRect(55, -20, 25, 12, 5); ctx.fill();
+            ctx.fillRect(15, 48, 8, 12+leg); ctx.fillRect(45, 48, 8, 12-leg);
+        } else {
+            ctx.beginPath(); ctx.roundRect(0, 15, 50, 35, 10); ctx.fill();
+            ctx.fillRect(15, 45, 10, 10+leg); ctx.fillRect(35, 45, 10, 10-leg);
+        }
+        ctx.fillStyle = "white"; ctx.fillRect(48, 5, 4, 4);
+        ctx.restore();
+    }
+
+    function drawAtmosphere(biome) {
+        let cycle = Math.sin(frame * 0.001);
+        if (cycle > -0.2) {
+            ctx.fillStyle = biome.sky; ctx.fillRect(0,0,1100,450);
+            ctx.fillStyle = "#fff700"; ctx.beginPath(); ctx.arc(150 + (frame*0.3)%800, 80, 35, 0, 7); ctx.fill();
+        } else {
+            ctx.fillStyle = "#0a0a2e"; ctx.fillRect(0,0,1100,450);
+            stars.forEach(s => { ctx.fillStyle = "white"; ctx.fillRect(s.x, s.y, s.r, s.r); });
+            ctx.fillStyle = "#f0f0f0"; ctx.beginPath(); ctx.arc(150 + (frame*0.3)%800, 80, 28, 0, 7); ctx.fill();
+        }
+
+        ctx.fillStyle = "rgba(255,255,255,0.4)";
+        clouds.forEach(c => {
+            c.x -= c.s + (speed*0.1); if(c.x < -150) c.x = 1200;
+            ctx.beginPath(); ctx.ellipse(c.x, c.y, c.w, c.w/2, 0, 0, 7); ctx.fill();
+        });
+
+        if(biome.weather === 'rain') {
+            ctx.strokeStyle = "rgba(255,255,255,0.5)";
+            for(let i=0; i<20; i++) {
+                let rx = (i*60 + frame*10)%1100, ry = (i*30 + frame*15)%450;
+                ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx-5, ry+15); ctx.stroke();
+            }
+        } else if(biome.weather === 'snow') {
+            ctx.fillStyle = "white";
+            for(let i=0; i<20; i++) ctx.beginPath(), ctx.arc((i*70 + frame*2)%1100, (i*40 + frame*3)%450, 3, 0, 7), ctx.fill();
+        }
+    }
+
+    function startGame() {
+        score = 0; obstacles = []; isGO = false; dino.y = 320; frame = 0;
+        document.getElementById("menu").style.display = "none"; canvas.style.display = "block";
+        loop();
+    }
+
+    function update() {
+        if(isGO) return;
+        frame++; score++;
+        let curB = biomes[Math.floor((score/1500) % biomes.length)];
+
+        let curS = speed;
+        if(keys["ArrowRight"]) curS += 5; if(keys["ArrowLeft"]) curS -= 4;
+        if((keys["Space"] || keys["ArrowUp"]) && dino.ground) { dino.vY = -15; dino.ground = false; }
+        dino.vY += 0.7; dino.y += dino.vY;
+        if(dino.y > 320) { dino.y = 320; dino.vY = 0; dino.ground = true; }
+
+        if(frame % 90 === 0) obstacles.push({x: 1200, y: 330, w: 35, h: 50});
+        obstacles.forEach((o, i) => {
+            o.x -= curS;
+            if(dino.x < o.x+30 && dino.x+50 > o.x && dino.y < o.y+50 && dino.y+60 > o.y) {
+                isGO = true; document.getElementById("menu").style.display = "block";
+            }
+            if(o.x < -100) obstacles.splice(i, 1);
+        });
+    }
+
+    function draw() {
+        let biome = biomes[Math.floor((score/1500) % biomes.length)];
+        drawAtmosphere(biome);
+        ctx.fillStyle = biome.floor; ctx.fillRect(0, 380, 1100, 70);
+        drawDino();
+        ctx.fillStyle = biome.obs;
+        obstacles.forEach(o => { ctx.beginPath(); ctx.roundRect(o.x, o.y, o.w, o.h, 10); ctx.fill(); });
+        ctx.fillStyle = "white"; ctx.font = "bold 20px Arial";
+        ctx.fillText(translations[currentLang].biome + ": " + biome.name.toUpperCase() + " | SCORE: " + Math.floor(score/10), 30, 40);
+    }
+
+    function loop() { if(!isGO) { update(); draw(); requestAnimationFrame(loop); } }
+    function setD(t, el) { dType = t; document.querySelectorAll('.dino-card').forEach(c => c.classList.remove('active')); el.classList.add('active'); }
+</script>
+</body>
 </html>
